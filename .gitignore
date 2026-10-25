@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node / frontend build
+node_modules/
+dist/
+
+# Local environment and data
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+.work/
