@@ -55,6 +55,12 @@ def test_persist_scan_writes_policy_findings_and_paths_atomically():
     assert session.scalar(select(PolicyDocument).where(PolicyDocument.workspace_id == workspace.id)) is not None
     assert len(session.scalars(select(Finding).where(Finding.scan_id == result.scan_id)).all()) == 2
     assert len(session.scalars(select(AttackPath).where(AttackPath.scan_id == result.scan_id)).all()) == 1
+
+    # Read back from a fresh session: the stored summary must include the final counts.
+    with Session(engine) as fresh:
+        stored = fresh.get(Scan, result.scan_id).summary
+    assert stored["finding_count"] == 2
+    assert stored["path_count"] == 1
     session.close()
     engine.dispose()
 

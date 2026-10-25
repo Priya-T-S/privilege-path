@@ -1,57 +1,146 @@
-import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, Code2, LoaderCircle, Play, TriangleAlert } from 'lucide-react'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
-import { FindingCard } from '../components/dashboard/FindingCard'
-import { SectionHeader } from '../components/ui/SectionHeader'
-import { useAnalyzePolicy } from '../hooks/useIamAnalysis'
-import { DEFAULT_POLICY } from '../types/iam'
+import { CheckCircle2, FileCode2, LoaderCircle } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Alert } from '../components/ui/Alert'
+import { EmptyState } from '../components/ui/EmptyState'
+import { PageHeader } from '../components/ui/PageHeader'
+import { Severity } from '../components/ui/Severity'
+import { useAnalyzePolicy, useCreateScan } from '../hooks/useWorkspaceData'
+import { useWorkspace } from '../lib/auth'
+import { EXAMPLE_POLICY } from '../types/iam'
 
-const PolicyInputSchema = z.object({
-  policyText: z.string().min(2, 'Paste an IAM policy document before analyzing.').superRefine((value, context) => {
-    try {
-      const parsed: unknown = JSON.parse(value)
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) context.addIssue({ code: 'custom', message: 'The policy must be a JSON object.' })
-    } catch {
-      context.addIssue({ code: 'custom', message: 'The policy must be valid JSON.' })
-    }
-  }),
-})
-
-type PolicyInput = z.infer<typeof PolicyInputSchema>
+function parsePolicy(text: string): { policy: Record<string, unknown> | null; error: string | null } {
+  if (!text.trim()) return { policy: null, error: null }
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { policy: null, error: 'A policy document must be a JSON object.' }
+    return { policy: parsed as Record<string, unknown>, error: null }
+  } catch (error) {
+    return { policy: null, error: (error as Error).message }
+  }
+}
 
 export function AnalyzePage() {
-  const mutation = useAnalyzePolicy()
-  const { register, handleSubmit, formState: { errors } } = useForm<PolicyInput>({
-    resolver: zodResolver(PolicyInputSchema),
-    defaultValues: { policyText: JSON.stringify(DEFAULT_POLICY, null, 2) },
-  })
+  const { canWrite } = useWorkspace()
+  const [text, setText] = useState('')
+  const [name, setName] = useState('policy.json')
+  const analyze = useAnalyzePolicy()
+  const save = useCreateScan()
+  const { policy, error } = useMemo(() => parsePolicy(text), [text])
+  const lineCount = text ? text.split('\n').length : 0
 
-  const onSubmit = (values: PolicyInput) => {
-    const policy = JSON.parse(values.policyText) as Record<string, unknown>
-    mutation.mutate(policy)
+  const run = () => {
+    if (!policy) return
+    save.reset()
+    analyze.mutate(policy)
   }
 
   return (
-    <div className="page">
-      <SectionHeader eyebrow="Investigation / policy analysis" title="Analyze an IAM policy" description="Submit an imported AWS IAM-style JSON document. The current engine returns static risk findings and a clear limitation boundary; it does not simulate live AWS access." action={<span className="read-only-badge"><Code2 size={14} /> Read-only analysis</span>} />
-      <div className="analysis-layout">
-        <form className="panel policy-editor" onSubmit={handleSubmit(onSubmit)}>
-          <div className="panel-heading"><div><span className="eyebrow">Input document</span><h2>Policy JSON</h2></div><span className="mono muted">IAM-style</span></div>
-          <label className="field-label" htmlFor="policyText">Policy document</label>
-          <textarea id="policyText" className="code-editor" spellCheck={false} {...register('policyText')} />
-          {errors.policyText ? <div className="form-error"><TriangleAlert size={15} /> {errors.policyText.message}</div> : null}
-          <div className="editor-footer"><span>Validation runs before the request leaves this browser.</span><button className="button button--primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? <LoaderCircle size={16} className="spin" /> : <Play size={16} />} {mutation.isPending ? 'Analyzing…' : 'Run analysis'}</button></div>
-        </form>
-        <section className="panel analysis-result">
-          <div className="panel-heading"><div><span className="eyebrow">Evidence output</span><h2>Findings</h2></div>{mutation.data ? <span className="result-count">{mutation.data.finding_count} returned</span> : null}</div>
-          {mutation.isIdle ? <div className="empty-state"><Code2 size={20} /><div><strong>Ready for inspection</strong><p>Submit the document to receive rule IDs, severity, and statement-level evidence from the backend.</p></div></div> : null}
-          {mutation.isError ? <div className="empty-state empty-state--warning"><TriangleAlert size={20} /><div><strong>Analysis request failed</strong><p>{mutation.error.message}</p><span className="mono">Check that the FastAPI service is running on 127.0.0.1:8000.</span></div></div> : null}
-          {mutation.data && mutation.data.findings.length === 0 ? <div className="empty-state empty-state--safe"><CheckCircle2 size={20} /><div><strong>No findings in the supported rules</strong><p>The document passed the current static checks. This is not full AWS authorization proof.</p></div></div> : null}
-          {mutation.data ? <div className="finding-list">{mutation.data.findings.map((finding, index) => <FindingCard key={`${finding.rule_id}-${index}`} finding={finding} index={index} />)}</div> : null}
-          {mutation.data ? <p className="limitation-note">{mutation.data.note}</p> : null}
+    <>
+      <PageHeader
+        title="Policy analyzer"
+        description="Check a single policy document without saving it. Results stay in this browser unless you save them as a scan."
+      />
+
+      <div className="split">
+        <section className="card">
+          <div className="card__header">
+            <h2 className="card__title">Policy document</h2>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setText(JSON.stringify(EXAMPLE_POLICY, null, 2))}>
+              Use an example
+            </button>
+          </div>
+          <div className="card__body">
+            <textarea
+              className="textarea code-input"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') run()
+              }}
+              spellCheck={false}
+              placeholder={'{\n  "Version": "2012-10-17",\n  "Statement": [ ... ]\n}'}
+              aria-label="Policy document JSON"
+              aria-invalid={Boolean(error)}
+              style={{ minHeight: 420 }}
+            />
+            <div className="editor-meta">
+              {error ? <span className="field__error">Invalid JSON: {error}</span> : <span className="tabular">{lineCount ? `${lineCount} lines` : 'Paste a policy to begin'}</span>}
+              <span>Ctrl + Enter to analyze</span>
+            </div>
+          </div>
+          <div className="card__footer" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn--primary" onClick={run} disabled={!policy || analyze.isPending}>
+              {analyze.isPending ? <LoaderCircle size={15} className="spinner" /> : null}
+              Analyze
+            </button>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card__header">
+            <h2 className="card__title">Results</h2>
+            {analyze.data ? <span className="card__subtitle tabular">{analyze.data.finding_count} findings</span> : null}
+          </div>
+
+          {analyze.isIdle ? <EmptyState icon={FileCode2} title="No results yet" description="Analyze a policy to see which statements grant broad actions or resources." /> : null}
+          {analyze.isError ? (
+            <div className="card__body">
+              <Alert tone="danger" title="Analysis failed">
+                {analyze.error.message}
+              </Alert>
+            </div>
+          ) : null}
+          {analyze.data && analyze.data.findings.length === 0 ? (
+            <EmptyState icon={CheckCircle2} title="No findings" description="No statement matched the supported rules. This is a static check, not a full evaluation of effective access." />
+          ) : null}
+          {analyze.data && analyze.data.findings.length > 0 ? (
+            <div className="result-list">
+              {analyze.data.findings.map((finding, index) => (
+                <div className="result-item" key={`${finding.rule_id}-${index}`}>
+                  <Severity value={finding.severity} />
+                  <div>
+                    <div className="result-item__title">{finding.title}</div>
+                    <div className="result-item__body">{finding.evidence}</div>
+                    <div className="result-item__rule mono">{finding.rule_id}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {analyze.data && canWrite && policy ? (
+            <div className="card__footer">
+              {save.isSuccess ? (
+                <span>
+                  Saved.{' '}
+                  <Link to={`/scans/${save.data.scan_id}`} className="link">
+                    View scan
+                  </Link>
+                </span>
+              ) : (
+                <>
+                  <input className="input" style={{ height: 28, maxWidth: 220 }} value={name} onChange={(event) => setName(event.target.value)} aria-label="Policy name for the saved scan" maxLength={255} />
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    disabled={save.isPending || !name.trim()}
+                    onClick={() => save.mutate({ policies: [{ name: name.trim(), document: policy }] })}
+                  >
+                    {save.isPending ? <LoaderCircle size={14} className="spinner" /> : null}
+                    Save as scan
+                  </button>
+                </>
+              )}
+            </div>
+          ) : null}
+          {save.isError ? (
+            <div className="card__body">
+              <Alert tone="danger">{save.error.message}</Alert>
+            </div>
+          ) : null}
         </section>
       </div>
-    </div>
+    </>
   )
 }

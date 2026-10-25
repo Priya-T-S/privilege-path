@@ -66,7 +66,7 @@ def persist_scan(session: Session, request: ScanImportRequest, actor_user_id: st
     summary: dict[str, Any] = {"source": request.source, "policy_count": len(request.policies)}
 
     try:
-        scan = Scan(workspace_id=request.workspace_id, source=request.source, status="running", summary=summary)
+        scan = Scan(workspace_id=request.workspace_id, source=request.source, status="running", summary=dict(summary))
         session.add(scan)
         session.flush()
 
@@ -91,7 +91,7 @@ def persist_scan(session: Session, request: ScanImportRequest, actor_user_id: st
                     severity=finding["severity"],
                     title=finding["title"],
                     status="potential",
-                    evidence={"policy_document_id": policy.id, "detail": finding["evidence"]},
+                    evidence={"policy_document_id": policy.id, "policy_name": imported.name, "detail": finding["evidence"]},
                 ))
                 finding_count += 1
 
@@ -127,7 +127,8 @@ def persist_scan(session: Session, request: ScanImportRequest, actor_user_id: st
 
         summary.update({"finding_count": finding_count, "path_count": path_count})
         scan.status = "completed"
-        scan.summary = summary
+        # Assign a new dict: SQLAlchemy does not track in-place mutation of JSON columns.
+        scan.summary = dict(summary)
         session.add(AuditEvent(
             workspace_id=request.workspace_id,
             actor_user_id=actor_user_id,

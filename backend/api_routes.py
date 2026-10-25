@@ -110,6 +110,35 @@ def get_workspace(membership: WorkspaceMembership = Depends(get_workspace_member
     return {"id": workspace.id, "name": workspace.name, "role": membership.role, "created_at": _iso(workspace.created_at)}
 
 
+@workspace_router.get("/{workspace_id}/summary")
+def get_summary(membership: WorkspaceMembership = Depends(get_workspace_membership), session: Session = Depends(get_db)) -> dict[str, Any]:
+    """Aggregate counts for the dashboard; severity and path breakdowns describe the latest scan only."""
+    workspace_id = membership.workspace_id
+    scan_count = session.scalar(select(func.count()).select_from(Scan).where(Scan.workspace_id == workspace_id))
+    policy_count = session.scalar(select(func.count()).select_from(PolicyDocument).where(PolicyDocument.workspace_id == workspace_id))
+    latest = session.scalar(select(Scan).where(Scan.workspace_id == workspace_id).order_by(Scan.created_at.desc(), Scan.id.desc()).limit(1))
+
+    severity: dict[str, int] = {}
+    path_status: dict[str, int] = {}
+    if latest is not None:
+        severity = dict(session.execute(
+            select(Finding.severity, func.count()).join(Scan, Scan.id == Finding.scan_id)
+            .where(Scan.workspace_id == workspace_id, Finding.scan_id == latest.id).group_by(Finding.severity)
+        ).all())
+        path_status = dict(session.execute(
+            select(AttackPath.status, func.count()).join(Scan, Scan.id == AttackPath.scan_id)
+            .where(Scan.workspace_id == workspace_id, AttackPath.scan_id == latest.id).group_by(AttackPath.status)
+        ).all())
+
+    return {
+        "scan_count": scan_count,
+        "policy_document_count": policy_count,
+        "latest_scan": _scan_dict(latest) if latest is not None else None,
+        "latest_severity_counts": severity,
+        "latest_path_status_counts": path_status,
+    }
+
+
 @workspace_router.post("/{workspace_id}/scans", response_model=ScanImportResult, status_code=status.HTTP_201_CREATED)
 def create_scan(
     request: WorkspaceScanRequest,

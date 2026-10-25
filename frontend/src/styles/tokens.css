@@ -1,0 +1,173 @@
+/*
+ * Design tokens. Components reference these variables only, never raw hex values,
+ * so light and dark themes stay in lockstep.
+ */
+
+:root {
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+
+  --sidebar-width: 232px;
+  --topbar-height: 48px;
+  --content-max: 1200px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration: 120ms;
+
+  /* Light theme */
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-subtle: #fafafa;
+  --surface-hover: #f4f4f5;
+  --surface-active: #ededef;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --border-focus: #2a78d6;
+
+  --text: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --text-faint: #a1a1aa;
+  --text-inverse: #ffffff;
+
+  --primary: #18181b;
+  --primary-hover: #27272a;
+  --primary-text: #ffffff;
+
+  --accent: #2a78d6;
+  --accent-text: #1d5fb0;
+  --accent-subtle: #eef4fc;
+
+  --danger: #c53030;
+  --danger-text: #b42323;
+  --danger-subtle: #fdf2f2;
+  --danger-border: #f5c9c9;
+  --warning-text: #8a5a00;
+  --warning-subtle: #fdf6e7;
+  --warning-border: #f1dcae;
+  --success-text: #13701a;
+  --success-subtle: #eef8ee;
+
+  /* Status palette (dataviz reference, fixed across themes). Always paired with a text label. */
+  --sev-critical: #d03b3b;
+  --sev-high: #ec835a;
+  --sev-medium: #fab219;
+  --sev-low: #8b8b94;
+  --status-good: #0ca30c;
+
+  --chart-series: #2a78d6;
+  --chart-grid: #ececee;
+  --chart-axis: #71717a;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-popover: 0 4px 16px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
+  --focus-ring: 0 0 0 3px rgb(42 120 214 / 0.22);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0e0e10;
+    --surface: #151517;
+    --surface-subtle: #18181b;
+    --surface-hover: #1e1e21;
+    --surface-active: #26262a;
+    --border: #26262a;
+    --border-strong: #34343a;
+    --border-focus: #3987e5;
+
+    --text: #ededef;
+    --text-secondary: #a8a8b0;
+    --text-muted: #85858e;
+    --text-faint: #5c5c64;
+    --text-inverse: #0e0e10;
+
+    --primary: #ededef;
+    --primary-hover: #ffffff;
+    --primary-text: #0e0e10;
+
+    --accent: #3987e5;
+    --accent-text: #7cb0f0;
+    --accent-subtle: #16233a;
+
+    --danger: #e05252;
+    --danger-text: #f08a8a;
+    --danger-subtle: #2a1517;
+    --danger-border: #4d2226;
+    --warning-text: #f0c264;
+    --warning-subtle: #2a2212;
+    --warning-border: #4a3a17;
+    --success-text: #6fcf75;
+    --success-subtle: #132414;
+
+    --sev-low: #6e6e78;
+    --chart-series: #3987e5;
+    --chart-grid: #232326;
+    --chart-axis: #85858e;
+
+    --shadow-sm: none;
+    --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px var(--border);
+    --focus-ring: 0 0 0 3px rgb(57 135 229 / 0.3);
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0e0e10;
+  --surface: #151517;
+  --surface-subtle: #18181b;
+  --surface-hover: #1e1e21;
+  --surface-active: #26262a;
+  --border: #26262a;
+  --border-strong: #34343a;
+  --border-focus: #3987e5;
+
+  --text: #ededef;
+  --text-secondary: #a8a8b0;
+  --text-muted: #85858e;
+  --text-faint: #5c5c64;
+  --text-inverse: #0e0e10;
+
+  --primary: #ededef;
+  --primary-hover: #ffffff;
+  --primary-text: #0e0e10;
+
+  --accent: #3987e5;
+  --accent-text: #7cb0f0;
+  --accent-subtle: #16233a;
+
+  --danger: #e05252;
+  --danger-text: #f08a8a;
+  --danger-subtle: #2a1517;
+  --danger-border: #4d2226;
+  --warning-text: #f0c264;
+  --warning-subtle: #2a2212;
+  --warning-border: #4a3a17;
+  --success-text: #6fcf75;
+  --success-subtle: #132414;
+
+  --sev-low: #6e6e78;
+  --chart-series: #3987e5;
+  --chart-grid: #232326;
+  --chart-axis: #85858e;
+
+  --shadow-sm: none;
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.5), 0 0 0 1px var(--border);
+  --focus-ring: 0 0 0 3px rgb(57 135 229 / 0.3);
+
+  color-scheme: dark;
+}

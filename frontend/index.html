@@ -3,9 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1118" />
-    <meta name="description" content="Evidence-backed AWS IAM identity and access risk analysis." />
-    <title>PrivilegePath · IAM Risk Analysis</title>
+    <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Evidence-backed AWS IAM risk analysis for imported policy data." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>PrivilegePath</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a light/dark flash.
+      try {
+        var theme = localStorage.getItem('privilegepath.theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch (error) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

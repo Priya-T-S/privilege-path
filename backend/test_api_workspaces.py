@@ -159,7 +159,7 @@ def test_client_supplied_workspace_id_in_body_is_ignored(client):
     assert client.get(ws_url(bob["workspace_id"], "/scans"), headers=auth(bob["access_token"])).json()["total"] == 0
 
 
-@pytest.mark.parametrize("suffix", ["", "/scans", "/findings", "/attack-paths", "/inventory", "/audit-events"])
+@pytest.mark.parametrize("suffix", ["", "/summary", "/scans", "/findings", "/attack-paths", "/inventory", "/audit-events"])
 def test_user_cannot_read_another_workspace(client, suffix):
     alice = register(client, "alice@example.com")
     bob = register(client, "bob@example.com")
@@ -232,3 +232,20 @@ def test_scan_input_validation(client):
     for body in (oversized, no_statement, bad_source, {"policies": []}):
         assert client.post(ws_url(ws, "/scans"), json=body, headers=headers).status_code == 422
     assert client.get(ws_url(ws, "/scans"), params={"limit": 10000}, headers=headers).status_code == 422
+
+
+def test_summary_reports_latest_scan_counts(client):
+    alice = register(client, "alice@example.com")
+    headers, ws = auth(alice["access_token"]), alice["workspace_id"]
+    empty = client.get(ws_url(ws, "/summary"), headers=headers).json()
+    assert empty["scan_count"] == 0 and empty["latest_scan"] is None and empty["latest_severity_counts"] == {}
+
+    client.post(ws_url(ws, "/scans"), json=SCAN_BODY, headers=headers)
+    summary = client.get(ws_url(ws, "/summary"), headers=headers).json()
+    assert summary["scan_count"] == 1
+    assert summary["policy_document_count"] == 1
+    assert summary["latest_severity_counts"] == {"high": 1, "medium": 1}
+    assert sum(summary["latest_path_status_counts"].values()) == 1
+
+    finding = client.get(ws_url(ws, "/findings"), headers=headers).json()["findings"][0]
+    assert finding["evidence"]["policy_name"] == "alice-policy.json"

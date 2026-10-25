@@ -1,53 +1,149 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Crosshair, Database, FileSearch, Network, ShieldAlert } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { FindingCard } from '../components/dashboard/FindingCard'
-import { MetricCard } from '../components/dashboard/MetricCard'
-import { RiskTrend } from '../components/dashboard/RiskTrend'
-import { StatusPill } from '../components/ui/StatusPill'
-import { useDefaultAnalysis, useHealth } from '../hooks/useIamAnalysis'
+import { Plus, Radar } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FindingsPerScan } from '../components/charts/FindingsPerScan'
+import { SeverityBreakdown } from '../components/charts/SeverityBreakdown'
+import { QueryError } from '../components/ui/Alert'
+import { EmptyState } from '../components/ui/EmptyState'
+import { PageHeader } from '../components/ui/PageHeader'
+import { StatusDot } from '../components/ui/Severity'
+import { TableSkeleton } from '../components/ui/Skeleton'
+import { useScans, useSummary } from '../hooks/useWorkspaceData'
+import { useWorkspace } from '../lib/auth'
+import { formatRelative, shortId } from '../lib/format'
 
 export function OverviewPage() {
-  const analysis = useDefaultAnalysis()
-  const health = useHealth()
-  const findings = analysis.data?.findings ?? []
-  const highRiskCount = findings.filter((finding) => finding.severity === 'high' || finding.severity === 'critical').length
+  const { canWrite } = useWorkspace()
+  const summary = useSummary()
+  const scans = useScans({ limit: 12, offset: 0 })
+  const navigate = useNavigate()
+
+  const newScan = canWrite ? (
+    <Link to="/scans/new" className="btn btn--primary">
+      <Plus size={15} />
+      New scan
+    </Link>
+  ) : null
+
+  if (summary.isError) return <QueryError error={summary.error} />
+
+  const data = summary.data
+  const latest = data?.latest_scan ?? null
+  const severity = data?.latest_severity_counts ?? {}
+  const findingCount = Object.values(severity).reduce<number>((sum, value) => sum + (value ?? 0), 0)
+  const highRisk = (severity.critical ?? 0) + (severity.high ?? 0)
+  const pathCount = Object.values(data?.latest_path_status_counts ?? {}).reduce<number>((sum, value) => sum + (value ?? 0), 0)
+  const recentScans = scans.data?.scans ?? []
+
+  if (data && data.scan_count === 0) {
+    return (
+      <>
+        <PageHeader title="Overview" />
+        <div className="card">
+          <EmptyState
+            icon={Radar}
+            title="No scans yet"
+            description="Import IAM policy documents to see findings, severity, and potential privilege paths for this workspace."
+            actions={newScan}
+          />
+        </div>
+      </>
+    )
+  }
 
   return (
-    <div className="page page--overview">
-      <div className="hero-strip">
-        <div><span className="eyebrow">Security posture / local scan</span><h1>Trace the permission, not the assumption.</h1><p>PrivilegePath turns imported IAM policy data into explainable risk signals, with uncertainty kept visible from the first statement to the last path.</p></div>
-        <Link to="/analyze" className="button button--primary"><FileSearch size={16} /> Analyze a policy <ArrowUpRight size={15} /></Link>
-      </div>
+    <>
+      <PageHeader
+        title="Overview"
+        description={latest ? <>Showing the latest scan, completed {formatRelative(latest.created_at)}.</> : undefined}
+        actions={newScan}
+      />
 
-      <div className="status-line"><span className={`connection-dot ${health.isSuccess ? 'connection-dot--ok' : 'connection-dot--warn'}`} /><span>Analyzer API {health.isSuccess ? 'connected' : 'not connected'}</span><span className="status-line__divider" /><span className="mono">POST /api/v1/analyze</span>{analysis.isFetching ? <span className="status-line__loading">Refreshing analysis…</span> : null}</div>
-
-      <section className="metric-grid" aria-label="Security metrics">
-        <MetricCard label="High-risk findings" value={analysis.isLoading ? '—' : String(highRiskCount)} detail="From the current imported policy" icon={ShieldAlert} tone="red" />
-        <MetricCard label="Policy statements" value={analysis.isLoading ? '—' : '02'} detail="Static scan fixture, live analysis" icon={Database} tone="cyan" />
-        <MetricCard label="Potential paths" value="02" detail="Synthetic graph fixture · review status" icon={Network} tone="amber" />
-        <MetricCard label="Resolved checks" value="04" detail="Evidence-backed local validations" icon={CheckCircle2} tone="green" />
+      <section className="stat-row" aria-label="Latest scan">
+        <Stat label="Findings" value={data ? findingCount : undefined} meta="In the latest scan" />
+        <Stat label="Critical and high" value={data ? highRisk : undefined} meta="Prioritize these first" />
+        <Stat label="Attack paths" value={data ? pathCount : undefined} meta="Potential, not proven" />
+        <Stat label="Policies analyzed" value={data?.policy_document_count} meta={data ? `Across ${data.scan_count} ${data.scan_count === 1 ? 'scan' : 'scans'}` : undefined} />
       </section>
 
-      <div className="dashboard-grid">
-        <section className="panel panel--findings">
-          <div className="panel-heading"><div><span className="eyebrow">Live analysis output</span><h2>Priority findings</h2></div><Link to="/findings" className="text-link">View all <ArrowUpRight size={14} /></Link></div>
-          {analysis.isError ? <div className="empty-state empty-state--warning"><AlertTriangle size={18} /><div><strong>Analysis API unavailable</strong><p>Start the FastAPI service on port 8000 to render live findings.</p></div></div> : null}
-          {!analysis.isError && findings.length === 0 && !analysis.isLoading ? <div className="empty-state"><CheckCircle2 size={18} /><div><strong>No broad permissions found</strong><p>The current policy produced no findings in the supported static rules.</p></div></div> : null}
-          <div className="finding-list">{findings.map((finding, index) => <FindingCard key={`${finding.rule_id}-${index}`} finding={finding} index={index} />)}</div>
-          {analysis.isLoading ? <div className="loading-line">Running statement-level analysis…</div> : null}
+      <div className="overview-grid">
+        <section className="card">
+          <div className="card__header">
+            <h2 className="card__title">Findings per scan</h2>
+            <Link to="/scans" className="link">
+              View scans
+            </Link>
+          </div>
+          <div className="card__body">
+            {scans.isLoading ? <span className="skeleton" style={{ height: 220 }} /> : null}
+            {recentScans.length >= 2 ? <FindingsPerScan scans={recentScans} /> : null}
+            {scans.data && recentScans.length < 2 ? (
+              <EmptyState compact icon={Radar} title="Not enough history yet" description="A trend appears once this workspace has two or more scans." />
+            ) : null}
+          </div>
         </section>
-        <section className="panel panel--trend">
-          <div className="panel-heading"><div><span className="eyebrow">Snapshot posture</span><h2>Risk trend</h2></div><StatusPill label="Demo snapshots" tone="potential" /></div>
-          <div className="trend-legend"><span><i className="legend-dot legend-dot--cyan" />Risk index</span><span><i className="legend-dot legend-dot--amber" />Unresolved</span></div>
-          <RiskTrend />
-          <p className="panel-footnote">Trend data is synthetic until scan history persistence is enabled. It is never presented as a live AWS measurement.</p>
+
+        <section className="card">
+          <div className="card__header">
+            <h2 className="card__title">Severity</h2>
+            <span className="card__subtitle">Latest scan</span>
+          </div>
+          <div className="card__body">{data ? <SeverityBreakdown counts={severity} scanId={latest?.id} /> : <span className="skeleton" style={{ height: 150 }} />}</div>
         </section>
       </div>
 
-      <section className="signal-row">
-        <div className="signal-card"><Crosshair size={18} /><div><span className="eyebrow">Investigation cue</span><strong>1 conditional transition needs context</strong><p>Review trust conditions before escalating this relationship.</p></div><Link to="/paths" className="icon-link" aria-label="Review attack paths"><ArrowUpRight size={16} /></Link></div>
-        <div className="signal-card signal-card--muted"><Database size={18} /><div><span className="eyebrow">Dataset boundary</span><strong>Local imported data only</strong><p>No AWS credentials or live account mutations are active.</p></div></div>
+      <section className="card" style={{ marginTop: 16 }}>
+        <div className="card__header">
+          <h2 className="card__title">Recent scans</h2>
+          <Link to="/scans" className="link">
+            View all
+          </Link>
+        </div>
+        {scans.isLoading ? <TableSkeleton rows={4} columns={5} /> : null}
+        {scans.data ? (
+          <div className="table-wrap">
+            <table className="table table--interactive">
+              <thead>
+                <tr>
+                  <th>Scan</th>
+                  <th>Status</th>
+                  <th className="num hide-sm">Policies</th>
+                  <th className="num">Findings</th>
+                  <th className="num hide-sm">Paths</th>
+                  <th className="num hide-sm">Completed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentScans.slice(0, 5).map((scan) => (
+                  <tr key={scan.id} onClick={() => navigate(`/scans/${scan.id}`)}>
+                    <td>
+                      <Link to={`/scans/${scan.id}`} className="mono table__primary" onClick={(event) => event.stopPropagation()}>
+                        {shortId(scan.id)}
+                      </Link>
+                    </td>
+                    <td>
+                      <StatusDot value={scan.status} />
+                    </td>
+                    <td className="num hide-sm">{scan.summary.policy_count}</td>
+                    <td className="num">{scan.summary.finding_count ?? 0}</td>
+                    <td className="num hide-sm">{scan.summary.path_count ?? 0}</td>
+                    <td className="num muted hide-sm">{formatRelative(scan.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </section>
+    </>
+  )
+}
+
+function Stat({ label, value, meta }: { label: string; value: number | undefined; meta?: string }) {
+  return (
+    <div className="stat">
+      <div className="stat__label">{label}</div>
+      <div className="stat__value">{value === undefined ? <span className="skeleton" style={{ width: 48, height: 24, marginTop: 4 }} /> : value.toLocaleString()}</div>
+      {meta ? <div className="stat__meta">{meta}</div> : null}
     </div>
   )
 }

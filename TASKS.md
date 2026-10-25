@@ -24,10 +24,13 @@
 - [x] Add authentication, workspace isolation, RBAC, and audit events before exposing persisted multi-tenant routes.
 - [x] Expose authenticated workspace-scoped scan, findings, attack-path, inventory, and audit-event routes with cross-workspace regression tests.
 - [x] Add a workspace-scoped scan service that persists imported policy documents, findings, graph evidence, and scan summaries transactionally.
-- [ ] Add frontend login/session handling and wire Dashboard, Findings, Inventory, and scan import to persisted routes.
+- [x] Add frontend login/session handling and wire Dashboard, Findings, Inventory, and scan import to persisted routes.
+- [x] Redesign the frontend as a professional product UI with light/dark themes and remove synthetic fixtures.
 - [ ] Add workspace member management (invite, change role, remove) with admin-only audit events.
 - [ ] Add login rate limiting / lockout and token revocation (logout, password change).
 - [ ] Add remediation simulation, drift, hygiene, and report (JSON/CSV) APIs.
-- [ ] Wire each frontend route to real backend data and label unavailable capabilities honestly.
+- [x] Wire each frontend route to real backend data and label unavailable capabilities honestly.
+- [ ] Move the access token to an httpOnly, SameSite cookie with CSRF protection (currently sessionStorage).
+- [ ] Persist identities, roles, and resources from relationship data so Inventory lists principals.
 - [ ] Add Docker, CI, linting, and security-focused integration tests.
 - [ ] Review and test optional read-only AWS import without changing live resources.
